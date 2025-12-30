@@ -40,7 +40,7 @@ const AppRoutes = () => {
           }
         />
         <Route
-          path="/products/:id"
+          path="/products/:slug"
           element={
             <ProtectedRoute>
               <ProductDetail />

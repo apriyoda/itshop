@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import { useParams, useNavigate } from "react-router-dom";
 import {
   Heart,
@@ -10,62 +10,217 @@ import {
   Instagram,
   MessageCircle, // Using for Whatsapp
 } from "lucide-react";
-import { useLanguage } from "../context/LanguageContext";
-import { products } from "../data/products";
+import { useTranslation } from "react-i18next";
+import { getProductBySlug } from "../api/catalog";
 import ProductCard from "../components/ui/ProductCard";
+import { addToCart, addToWishlist } from "../utils/cart";
+
+const DUMMY_REVIEWS = [
+  {
+    id: 1,
+    user: "Alice Johnson",
+    rating: 5,
+    date: "2024-10-15",
+    color: "Red",
+    size: "M",
+    text: "Absolutely love this! The color is vibrant and it fits perfectly. fast shipping too!",
+    avatar: "https://i.pravatar.cc/150?u=alice",
+  },
+  {
+    id: 2,
+    user: "Budi Santoso",
+    rating: 4,
+    date: "2024-11-02",
+    text: "Bagus, bahannya adem. Cuma pengirimannya agak lama sedikit.",
+    avatar: "https://i.pravatar.cc/150?u=budi",
+  },
+  {
+    id: 3,
+    user: "Clara Wing",
+    rating: 5,
+    date: "2024-11-20",
+    color: "Blue",
+    text: "Great quality for the price. Will buy again.",
+    avatar: "https://i.pravatar.cc/150?u=clara",
+  },
+];
+
+const StarRating = ({ rating }) => {
+  return (
+    <div className="flex gap-1 text-yellow-400">
+      {[1, 2, 3, 4, 5].map((star) => (
+        <span
+          key={star}
+          style={{
+            color: star <= rating ? "#FFD700" : "#E0E0E0",
+            fontSize: "16px",
+          }}
+        >
+          ★
+        </span>
+      ))}
+    </div>
+  );
+};
 
 const ProductDetail = () => {
-  const { id } = useParams();
+  const { slug } = useParams();
   const navigate = useNavigate();
-  const { t, language, formatPrice } = useLanguage();
-  // Derive product synchronously
-  const product = products.find((p) => p.id === parseInt(id));
+  const { t, i18n } = useTranslation();
 
-  // State to track current product and selections
-  const [currentId, setCurrentId] = useState(id);
-  const [selectedImage, setSelectedImage] = useState(
-    product
-      ? product.images && product.images.length > 0
-        ? product.images[0]
-        : product.image
-      : ""
-  );
-  const [selectedSize, setSelectedSize] = useState(
-    product && product.sizes ? product.sizes[0] : ""
-  );
-  const [selectedColor, setSelectedColor] = useState(
-    product && product.colors ? product.colors[0] : ""
-  );
+  const formatPrice = (price) => {
+    switch (i18n.language) {
+      case "id":
+        return new Intl.NumberFormat("id-ID", {
+          style: "currency",
+          currency: "IDR",
+          minimumFractionDigits: 0,
+        }).format(price * 15000);
+      case "kr":
+        return new Intl.NumberFormat("ko-KR", {
+          style: "currency",
+          currency: "KRW",
+          minimumFractionDigits: 0,
+        }).format(price * 1300);
+      default:
+        return new Intl.NumberFormat("en-US", {
+          style: "currency",
+          currency: "USD",
+        }).format(price);
+    }
+  };
+
+  const [product, setProduct] = useState(null);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+
+  const [selectedImage, setSelectedImage] = useState("");
+  const [selectedSize, setSelectedSize] = useState("");
+  const [selectedColor, setSelectedColor] = useState("");
 
   // Review System State
   const [reviewVariant, setReviewVariant] = useState("");
   const [reviewText, setReviewText] = useState("");
   const [reviewFile, setReviewFile] = useState(null);
-  console.log(reviewFile); // Suppress unused var lint
 
-  // Derive related products
-  const relatedProducts = product
-    ? products
-        .filter((p) => p.category === product.category && p.id !== product.id)
-        .slice(0, 4)
-    : [];
+  useEffect(() => {
+    const fetchProduct = async () => {
+      try {
+        setLoading(true);
+        const data = await getProductBySlug(slug); // Data is { statusCode, message, data: { ... } }
+        const productData = data.data;
 
-  // Adjust state during render if product ID changes
-  // This pattern prevents cascading renders from useEffect and fixes the linter error
-  if (id !== currentId) {
-    setCurrentId(id);
-    if (product) {
-      setSelectedImage(
-        product.images && product.images.length > 0
-          ? product.images[0]
-          : product.image
-      );
-      setSelectedSize(product.sizes ? product.sizes[0] : "");
-      setSelectedColor(product.colors ? product.colors[0] : "");
+        // Transform API data to component format
+        const images =
+          productData.Media && productData.Media.length > 0
+            ? productData.Media.sort((a, b) => a.position - b.position).map(
+                (m) => {
+                  if (m.media_url.startsWith("http")) return m.media_url;
+                  return `http://localhost:3000${
+                    m.media_url.startsWith("/") ? "" : "/"
+                  }${m.media_url}`;
+                }
+              )
+            : ["https://via.placeholder.com/500"]; // Fallback image
+
+        const sizeVariants = productData.Variants
+          ? [
+              ...new Set(
+                productData.Variants.filter(
+                  (v) => v.variant_type === "SIZE"
+                ).map((v) => v.variant_value)
+              ),
+            ]
+          : [];
+
+        const colorVariants = productData.Variants
+          ? [
+              ...new Set(
+                productData.Variants.filter(
+                  (v) => v.variant_type === "COLOR"
+                ).map((v) => v.variant_value)
+              ),
+            ]
+          : [];
+
+        const transformedProduct = {
+          ...productData,
+          name: productData.product_name,
+          categoryKey:
+            productData.CategoriesM2M && productData.CategoriesM2M.length > 0
+              ? `category.${productData.CategoriesM2M[0].category_name
+                  .toLowerCase()
+                  .replace(/ & /g, "_")}` // Handle "Pria & Wanita" -> "pria_wanita" if needed, or just single word.
+              : // Actually API returns "Pria", "Wanita". If "Pria & Wanita" is a category, I need to check how it's formatted.
+                // Assuming "Pria", "Wanita", "Anak", "Bayi".
+                // Let's stick to simple toLowerCase().
+                "category.general",
+          // Refined logic below
+          category:
+            productData.CategoriesM2M && productData.CategoriesM2M.length > 0
+              ? productData.CategoriesM2M[0].category_name
+              : "General",
+          descriptionKey: `product_content.${slug}`,
+          price:
+            productData.Variants && productData.Variants.length > 0
+              ? parseFloat(productData.Variants[0].price)
+              : 0,
+          images: images,
+          image: images[0],
+          sizes: sizeVariants,
+          colors: colorVariants,
+        };
+
+        setProduct(transformedProduct);
+        setSelectedImage(images[0]);
+        if (sizeVariants.length > 0) setSelectedSize(sizeVariants[0]);
+        if (colorVariants.length > 0) setSelectedColor(colorVariants[0]);
+        setLoading(false);
+      } catch (err) {
+        console.error("Error fetching product:", err);
+        setError("Failed to load product");
+        setLoading(false);
+      }
+    };
+
+    if (slug) {
+      fetchProduct();
     }
-  }
+  }, [slug]);
 
-  if (!product)
+  const handleAddToCart = () => {
+    const productData = {
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      image: product.image || product.images[0],
+      category: product.category,
+    };
+    addToCart(productData, t);
+  };
+
+  const handleAddToWishlist = () => {
+    const productData = {
+      id: product.id,
+      name: product.name,
+      price: product.price,
+      image: product.image || product.images[0],
+      category: product.category,
+    };
+    addToWishlist(productData, t);
+  };
+
+  if (loading)
+    return (
+      <div
+        className="container"
+        style={{ padding: "40px", textAlign: "center" }}
+      >
+        Loading...
+      </div>
+    );
+
+  if (error || !product)
     return (
       <div
         className="container"
@@ -91,22 +246,16 @@ const ProductDetail = () => {
         {/* Images */}
         <div className="product-gallery">
           <div className="main-image">
-            <img
-              src={selectedImage}
-              alt={product.name[language] || product.name["en"]}
-            />
+            <img src={selectedImage} alt={product.name} />
           </div>
           <div className="image-thumbnails">
-            {(product.images || [product.image]).map((img, idx) => (
+            {product.images.map((img, idx) => (
               <div
                 key={idx}
                 className={`thumbnail ${selectedImage === img ? "active" : ""}`}
                 onClick={() => setSelectedImage(img)}
               >
-                <img
-                  src={img}
-                  alt={`${product.name[language] || product.name["en"]} ${idx}`}
-                />
+                <img src={img} alt={`${product.name} ${idx}`} />
               </div>
             ))}
           </div>
@@ -115,21 +264,31 @@ const ProductDetail = () => {
         {/* Details */}
         <div className="product-info-panel">
           <div className="info-header">
-            <span className="product-cat">{product.category}</span>
-            <h1 className="product-name">
-              {product.name[language] || product.name["en"]}
-            </h1>
+            <span className="product-cat">
+              {t(
+                product.categoryKey
+                  ? product.categoryKey.toLowerCase()
+                  : "category.general",
+                { defaultValue: product.category }
+              )}
+            </span>
+            <h1 className="product-name">{product.name}</h1>
             <p className="product-price">{formatPrice(product.price)}</p>
           </div>
 
           <div className="product-description">
             <h3>{t("product.description")}</h3>
-            <p>{product.description[language] || product.description["en"]}</p>
+            <p>
+              {t(product.descriptionKey, {
+                defaultValue:
+                  product.description || product.product_description,
+              })}
+            </p>
           </div>
 
           {/* Variants */}
           <div className="variants-section">
-            {product.sizes && (
+            {product.sizes && product.sizes.length > 0 && (
               <div className="variant-group">
                 <label>{t("product.size")}:</label>
                 <div className="variant-options">
@@ -148,7 +307,7 @@ const ProductDetail = () => {
               </div>
             )}
 
-            {product.colors && (
+            {product.colors && product.colors.length > 0 && (
               <div className="variant-group">
                 <label>{t("product.color")}:</label>
                 <div className="variant-options">
@@ -169,10 +328,16 @@ const ProductDetail = () => {
           </div>
 
           <div className="action-buttons">
-            <button className="btn btn-primary btn-lg btn-add-cart">
+            <button
+              className="btn btn-primary btn-lg btn-add-cart"
+              onClick={handleAddToCart}
+            >
               <ShoppingBag size={20} /> {t("product.addToCart")}
             </button>
-            <button className="btn btn-secondary btn-lg btn-wishlist-large">
+            <button
+              className="btn btn-secondary btn-lg btn-wishlist-large"
+              onClick={handleAddToWishlist}
+            >
               <Heart size={20} />
             </button>
           </div>
@@ -180,10 +345,10 @@ const ProductDetail = () => {
           {/* Features */}
           <div className="product-features">
             <div className="feature-item">
-              <Truck size={20} /> <span>Free Shipping over $100</span>
+              <Truck size={20} /> <span>{t("product.freeShipping")}</span>
             </div>
             <div className="feature-item">
-              <ShieldCheck size={20} /> <span>Authenticity Guaranteed</span>
+              <ShieldCheck size={20} /> <span>{t("product.authenticity")}</span>
             </div>
           </div>
 
@@ -230,65 +395,137 @@ const ProductDetail = () => {
 
       {/* Product Reviews Section */}
       <div className="product-reviews-section">
-        <h2 className="section-title">{t("product.reviews")}</h2>
+        <h2 className="section-title">{t("reviews.title")}</h2>
 
-        <div className="review-form">
-          <h3>{t("product.writeReview")}</h3>
+        {/* Reviews List */}
+        <div className="reviews-list">
+          {DUMMY_REVIEWS.map((review) => (
+            <div key={review.id} className="review-card">
+              <div className="review-header">
+                <div className="reviewer-info">
+                  <img
+                    src={review.avatar}
+                    alt={review.user}
+                    className="reviewer-avatar"
+                  />
+                  <div>
+                    <h4 className="reviewer-name">{review.user}</h4>
+                    <div className="review-meta">
+                      <StarRating rating={review.rating} />
+                      <span className="review-date">{review.date}</span>
+                    </div>
+                  </div>
+                </div>
+              </div>
 
-          {/* Variant Selection (if applicable) */}
-          {(product.sizes || product.colors) && (
+              <div className="review-body">
+                {/* Optional fields: Color & Size */}
+                {(review.color || review.size) && (
+                  <div className="review-variants">
+                    {review.color && (
+                      <span className="review-badge">
+                        {t("reviews.color")}: {review.color}
+                      </span>
+                    )}
+                    {review.size && (
+                      <span className="review-badge">
+                        {t("reviews.size")}: {review.size}
+                      </span>
+                    )}
+                  </div>
+                )}
+                <p className="review-text">{review.text}</p>
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="review-form-modern fade-in">
+          <div className="review-form-header">
+            <h3>{t("reviews.writeReview")}</h3>
+            <p className="review-subtitle">{t("reviews.subtitle")}</p>
+          </div>
+
+          <div className="form-group rating-group">
+            <label className="input-label">{t("reviews.rating")}</label>
+            <div className="star-rating">
+              {[1, 2, 3, 4, 5].map((star) => (
+                <button key={star} type="button" className="star-btn">
+                  ★
+                </button>
+              ))}
+            </div>
+          </div>
+
+          {((product.sizes && product.sizes.length > 0) ||
+            (product.colors && product.colors.length > 0)) && (
             <div className="form-group">
-              <label>{t("product.variant")}</label>
-              <select
-                value={reviewVariant}
-                onChange={(e) => setReviewVariant(e.target.value)}
-                className="form-input"
-              >
-                <option value="">Select Variant</option>
-                {product.sizes &&
-                  product.sizes.map((s) => (
-                    <option key={s} value={`Size: ${s}`}>
-                      Size: {s}
-                    </option>
-                  ))}
-                {product.colors &&
-                  product.colors.map((c) => (
-                    <option key={c} value={`Color: ${c}`}>
-                      Color: {c}
-                    </option>
-                  ))}
-              </select>
+              <label className="input-label">{t("product.variant")}</label>
+              <div className="select-wrapper-modern">
+                <select
+                  value={reviewVariant}
+                  onChange={(e) => setReviewVariant(e.target.value)}
+                  className="modern-input"
+                >
+                  <option value="">{t("reviews.selectVariant")}</option>
+                  {product.sizes &&
+                    product.sizes.map((s) => (
+                      <option key={s} value={`Size: ${s}`}>
+                        {t("product.size")}: {s}
+                      </option>
+                    ))}
+                  {product.colors &&
+                    product.colors.map((c) => (
+                      <option key={c} value={`Color: ${c}`}>
+                        {t("product.color")}: {c}
+                      </option>
+                    ))}
+                </select>
+                <div className="select-arrow">
+                  <ArrowLeft size={16} />
+                </div>
+              </div>
             </div>
           )}
 
           <div className="form-group">
-            <label>{t("product.comment")}</label>
+            <label className="input-label">{t("reviews.comment")}</label>
             <textarea
               value={reviewText}
               onChange={(e) => setReviewText(e.target.value)}
               rows="4"
-              className="form-input"
-              placeholder="Write your review here..."
+              className="modern-input"
+              placeholder={t("reviews.placeholder")}
             ></textarea>
           </div>
 
           <div className="form-group">
-            <label>{t("product.uploadMedia")}</label>
-            <input
-              type="file"
-              accept="image/*,video/*"
-              onChange={(e) => setReviewFile(e.target.files[0])}
-              className="form-input-file"
-            />
+            <label className="input-label">{t("reviews.upload")}</label>
+            <div className="file-upload-modern">
+              <input
+                type="file"
+                id="review-file"
+                accept="image/*,video/*"
+                onChange={(e) => setReviewFile(e.target.files[0])}
+                className="hidden-file-input"
+              />
+              <label htmlFor="review-file" className="file-upload-label">
+                <span className="upload-icon">+</span>
+                <span>
+                  {reviewFile ? reviewFile.name : t("reviews.upload")}
+                </span>
+              </label>
+            </div>
           </div>
 
-          <button className="btn btn-primary">
-            {t("product.submitReview")}
+          <button className="btn btn-primary btn-submit-review">
+            {t("reviews.submit")}
           </button>
         </div>
       </div>
 
-      {/* Related Products Section */}
+      {/* Related Products Section - HIDDEN FOR NOW as logic needs update */}
+      {/* 
       {relatedProducts.length > 0 && (
         <div className="related-products-section">
           <h2 className="section-title">{t("product.relatedProducts")}</h2>
@@ -298,7 +535,8 @@ const ProductDetail = () => {
             ))}
           </div>
         </div>
-      )}
+      )} 
+      */}
 
       <style>{`
                 .product-detail-page {
@@ -513,46 +751,201 @@ const ProductDetail = () => {
                     color: var(--darker);
                 }
                 
-                .review-form {
-                    background: #fafafa;
-                    padding: 30px;
-                    border-radius: 8px;
-                    max-width: 600px;
+                /* Reviews List Styles */
+                .reviews-list {
+                    margin-bottom: 50px;
+                    display: flex;
+                    flex-direction: column;
+                    gap: 20px;
                 }
-                .review-form h3 {
-                    margin-bottom: 20px;
-                    font-size: 18px;
+                .review-card {
+                    background: #f9f9f9;
+                    border-radius: 12px;
+                    padding: 20px;
+                    border: 1px solid #eee;
                 }
-                .form-group {
-                    margin-bottom: 20px;
+                .review-header {
+                    margin-bottom: 15px;
                 }
-                .form-group label {
-                    display: block;
+                .reviewer-info {
+                    display: flex;
+                    align-items: center;
+                    gap: 15px;
+                }
+                .reviewer-avatar {
+                    width: 50px;
+                    height: 50px;
+                    border-radius: 50%;
+                    object-fit: cover;
+                    border: 2px solid #fff;
+                    box-shadow: 0 2px 5px rgba(0,0,0,0.1);
+                }
+                .reviewer-name {
+                    font-size: 16px;
+                    font-weight: 600;
+                    margin: 0 0 5px 0;
+                    color: var(--darker);
+                }
+                .review-meta {
+                    display: flex;
+                    align-items: center;
+                    gap: 10px;
+                    flex-wrap: wrap;
+                }
+                .review-date {
+                    font-size: 12px;
+                    color: #999;
+                }
+                .review-body {
+                    color: #555;
+                    line-height: 1.6;
+                }
+                .review-variants {
+                    display: flex;
+                    gap: 10px;
+                    margin-bottom: 10px;
+                }
+                .review-badge {
+                    font-size: 12px;
+                    background: #fff;
+                    border: 1px solid #ddd;
+                    padding: 4px 10px;
+                    border-radius: 20px;
+                    color: #666;
+                }
+                .review-text {
+                    margin: 0;
+                }
+
+                .review-form-modern {
+                    background: #fff;
+                    padding: 40px;
+                    border-radius: 12px;
+                    box-shadow: 0 5px 20px rgba(0,0,0,0.05);
+                    max-width: 700px;
+                    margin: 0 auto;
+                }
+                .review-form-header {
+                    text-align: center;
+                    margin-bottom: 30px;
+                }
+                .review-form-header h3 {
+                    font-size: 24px;
                     margin-bottom: 8px;
-                    font-weight: 500;
+                }
+                .review-subtitle {
+                    color: #666;
                     font-size: 14px;
                 }
-                .form-input {
-                    width: 100%;
-                    padding: 10px;
-                    border: 1px solid #ddd;
-                    border-radius: 4px;
-                    font-family: inherit;
+                
+                .input-label {
+                   font-weight: 600;
+                   font-size: 13px;
+                   text-transform: uppercase;
+                   letter-spacing: 0.5px;
+                   margin-bottom: 8px;
+                   display: block;
+                   color: #444;
                 }
-                .form-input-file {
-                    display: block;
-                    padding: 10px 0;
+
+                .modern-input {
+                    width: 100%;
+                    padding: 12px 16px;
+                    border: 1px solid #e0e0e0;
+                    border-radius: 8px;
+                    font-family: inherit;
+                    transition: all 0.2s;
+                    background: #f9f9f9;
+                }
+                .modern-input:focus {
+                    background: #fff;
+                    border-color: var(--dark);
+                    box-shadow: 0 0 0 4px rgba(0,0,0,0.05);
+                    outline: none;
                 }
                 
-                .product-grid {
-                    display: grid;
-                    grid-template-columns: repeat(auto-fill, minmax(220px, 1fr));
-                    gap: 30px;
+                .star-rating {
+                    display: flex;
+                    gap: 5px;
+                    margin-bottom: 10px;
+                }
+                .star-btn {
+                    font-size: 24px;
+                    color: #ddd;
+                    background: none;
+                    border: none;
+                    cursor: pointer;
+                    transition: color 0.2s;
+                }
+                .star-btn:hover {
+                    color: var(--gold);
+                }
+
+                .file-upload-modern {
+                    margin-top: 10px;
+                }
+                .hidden-file-input {
+                    display: none;
+                }
+                .file-upload-label {
+                    display: inline-flex;
+                    align-items: center;
+                    gap: 10px;
+                    padding: 10px 20px;
+                    border: 2px dashed #ddd;
+                    border-radius: 8px;
+                    cursor: pointer;
+                    transition: all 0.2s;
+                    color: #666;
+                    font-weight: 500;
+                }
+                .file-upload-label:hover {
+                    border-color: var(--dark);
+                    color: var(--dark);
+                    background: #f9f9f9;
+                }
+                .upload-icon {
+                    font-size: 20px;
+                    background: #eee;
+                    width: 30px;
+                    height: 30px;
+                    border-radius: 50%;
+                    display: flex;
+                    align-items: center;
+                    justify-content: center;
+                }
+
+                .btn-submit-review {
+                    width: 100%;
+                    padding: 14px;
+                    border-radius: 8px;
+                    font-weight: 600;
+                    letter-spacing: 1px;
+                    text-transform: uppercase;
+                    margin-top: 10px;
+                }
+
+                .select-wrapper-modern {
+                    position: relative;
+                }
+                .select-arrow {
+                    position: absolute;
+                    right: 15px;
+                    top: 50%;
+                    transform: translateY(-50%) rotate(-90deg);
+                    pointer-events: none;
+                    color: #888;
+                }
+                .modern-input[component="select"] {
+                    appearance: none;
                 }
 
                 @media (max-width: 768px) {
                     .product-layout {
                         grid-template-columns: 1fr;
+                    }
+                    .review-form-modern {
+                        padding: 20px;
                     }
                 }
             `}</style>

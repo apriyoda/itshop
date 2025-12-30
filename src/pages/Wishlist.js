@@ -1,30 +1,35 @@
 import React, { useState } from "react";
 import { Link } from "react-router-dom";
 import { Trash2, ShoppingBag } from "lucide-react";
+import { useTranslation } from "react-i18next";
 
 const Wishlist = () => {
-  // Mock wishlist items
-  const [wishlistItems, setWishlistItems] = useState([
-    {
-      id: 2,
-      name: "Slim Fit Navy Suit",
-      price: 299.99,
-      image:
-        "https://images.unsplash.com/photo-1594938298603-c8148c47e356?auto=format&fit=crop&q=80&w=1000",
-      category: "Men",
-    },
-    {
-      id: 5,
-      name: "Summer Floral Dress",
-      price: 59.99,
-      image:
-        "https://images.unsplash.com/photo-1572804013309-59a88b7e92f1?auto=format&fit=crop&q=80&w=1000",
-      category: "Women",
-    },
-  ]);
+  const { t } = useTranslation();
+  // Initialize from localStorage
+  const [wishlistItems, setWishlistItems] = useState(() => {
+    try {
+      const stored = localStorage.getItem("wishlist");
+      return stored ? JSON.parse(stored) : [];
+    } catch (e) {
+      console.error("Failed to parse wishlist from localStorage", e);
+      return [];
+    }
+  });
+
+  // Sync to localStorage whenever wishlistItems changes
+  React.useEffect(() => {
+    localStorage.setItem("wishlist", JSON.stringify(wishlistItems));
+  }, [wishlistItems]);
 
   const removeFromWishlist = (id) => {
     setWishlistItems((prev) => prev.filter((item) => item.id !== id));
+  };
+
+  const clearAllWishlist = () => {
+    if (window.confirm(t("wishlist.confirmClear"))) {
+      setWishlistItems([]);
+      localStorage.removeItem("wishlist");
+    }
   };
 
   if (wishlistItems.length === 0) {
@@ -33,7 +38,7 @@ const Wishlist = () => {
         <h2>Your Wishlist is Empty</h2>
         <p>Save items you love for later.</p>
         <Link to="/products" className="btn btn-primary mt-4">
-          Start Shopping
+          {t("common.startShopping")}
         </Link>
       </div>
     );
@@ -41,7 +46,17 @@ const Wishlist = () => {
 
   return (
     <div className="wishlist-page container">
-      <h1 className="page-title">My Wishlist ({wishlistItems.length})</h1>
+      <div className="page-header-flex">
+        <h1 className="page-title">My Wishlist ({wishlistItems.length})</h1>
+        <button
+          className="btn btn-warning btn-sm"
+          onClick={clearAllWishlist}
+          disabled={wishlistItems.length === 0}
+        >
+          <Trash2 size={16} style={{ marginRight: "5px" }} />{" "}
+          {t("wishlist.clearAll")}
+        </button>
+      </div>
 
       <div className="wishlist-grid">
         {wishlistItems.map((item) => (
@@ -71,6 +86,29 @@ const Wishlist = () => {
           </div>
         ))}
       </div>
+
+      <style>{`
+        .page-header-flex {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 30px;
+        }
+        .btn-warning {
+            background-color: #fff;
+            color: #dc3545;
+            border: 1px solid #dc3545;
+            display: flex;
+            align-items: center;
+            padding: 8px 16px;
+            border-radius: 4px;
+            transition: all 0.2s;
+        }
+        .btn-warning:hover {
+            background-color: #dc3545;
+            color: #fff;
+        }
+      `}</style>
 
       <style>{`
                 .wishlist-page {

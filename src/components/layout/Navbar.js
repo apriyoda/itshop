@@ -2,18 +2,20 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ShoppingBag, Heart, Search, Menu, X, User } from "lucide-react"; // Ensure lucide-react is installed
 import { useAuth } from "../../context/AuthContext";
-import { useLanguage } from "../../context/LanguageContext";
-import LanguageSwitcher from "../common/LanguageSwitcher";
+import { useTranslation } from "react-i18next";
+import LanguageSwitcher from "../ui/LanguageSwitcher";
 
 const Navbar = () => {
-  const { isAuthenticated, logout } = useAuth();
-  const { t } = useLanguage();
+  const { isAuthenticated, user, logout } = useAuth();
+  const { t } = useTranslation();
   const navigate = useNavigate();
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
 
-  const handleLogout = () => {
-    logout();
-    navigate("/");
+  const handleLogout = async () => {
+    const result = await logout();
+    if (result.success) {
+      navigate("/");
+    }
   };
 
   return (
@@ -27,10 +29,13 @@ const Navbar = () => {
 
           {/* Desktop Nav */}
           <nav className="desktop-nav">
-            <Link to="/products?category=Women">{t("common.women")}</Link>
-            <Link to="/products?category=Men">{t("common.men")}</Link>
-            <Link to="/products?category=Kids">{t("common.kids")}</Link>
-            <Link to="/products?category=Sports">{t("common.sports")}</Link>
+            <Link to="/products?category=Pria">{t("common.men")}</Link>
+            <Link to="/products?category=Wanita">{t("common.women")}</Link>
+            <Link to="/products?category=Pria & Wanita">
+              {t("common.unisex")}
+            </Link>
+            <Link to="/products?category=Anak">{t("common.kids")}</Link>
+            <Link to="/products?category=Bayi">{t("common.baby")}</Link>
           </nav>
 
           {/* Actions */}
@@ -54,12 +59,17 @@ const Navbar = () => {
                 <Link to="/cart" className="action-icon">
                   <ShoppingBag size={24} />
                 </Link>
-                <button
-                  onClick={handleLogout}
-                  className="action-icon btn-logout"
-                >
-                  <User size={24} />
-                </button>
+                <div className="user-menu">
+                  <span className="user-name">
+                    {user?.full_name || user?.email || "User"}
+                  </span>
+                  <button
+                    onClick={handleLogout}
+                    className="btn btn-logout-text"
+                  >
+                    {t("common.logout") || "Logout"}
+                  </button>
+                </div>
               </>
             ) : (
               <div className="auth-buttons">
@@ -88,28 +98,34 @@ const Navbar = () => {
         <div className="mobile-menu">
           <nav>
             <Link
-              to="/products?category=Women"
-              onClick={() => setIsMobileMenuOpen(false)}
-            >
-              {t("common.women")}
-            </Link>
-            <Link
-              to="/products?category=Men"
+              to="/products?category=Pria"
               onClick={() => setIsMobileMenuOpen(false)}
             >
               {t("common.men")}
             </Link>
             <Link
-              to="/products?category=Kids"
+              to="/products?category=Wanita"
+              onClick={() => setIsMobileMenuOpen(false)}
+            >
+              {t("common.women")}
+            </Link>
+            <Link
+              to="/products?category=Pria & Wanita"
+              onClick={() => setIsMobileMenuOpen(false)}
+            >
+              {t("common.unisex")}
+            </Link>
+            <Link
+              to="/products?category=Anak"
               onClick={() => setIsMobileMenuOpen(false)}
             >
               {t("common.kids")}
             </Link>
             <Link
-              to="/products?category=Sports"
+              to="/products?category=Bayi"
               onClick={() => setIsMobileMenuOpen(false)}
             >
-              {t("common.sports")}
+              {t("common.baby")}
             </Link>
           </nav>
         </div>
@@ -120,99 +136,225 @@ const Navbar = () => {
             position: sticky;
             top: 0;
             z-index: 1000;
-            background-color: #fff;
-            box-shadow: 0 2px 10px rgba(0,0,0,0.05);
-            padding: 15px 0;
+            background-color: var(--white);
+            border-bottom: 1px solid var(--gray-200);
+            padding: 0;
         }
+        
         .navbar-content {
             display: flex;
             align-items: center;
             justify-content: space-between;
+            height: 64px;
         }
+        
         .brand-logo {
-            font-size: 24px;
+            font-size: 22px;
             font-weight: 700;
-            letter-spacing: 1px;
+            letter-spacing: 0.5px;
             text-transform: uppercase;
+            color: var(--darker);
+            transition: var(--transition);
         }
+        
+        .brand-logo:hover {
+            color: var(--gold);
+            opacity: 1;
+        }
+        
         .desktop-nav {
             display: none;
+            gap: 32px;
         }
+        
         .desktop-nav a {
-            margin: 0 15px;
             font-weight: 500;
-            text-transform: uppercase;
             font-size: 14px;
+            color: var(--text-dark);
+            position: relative;
+            transition: var(--transition);
         }
+        
+        .desktop-nav a::after {
+            content: '';
+            position: absolute;
+            bottom: -8px;
+            left: 0;
+            width: 0;
+            height: 2px;
+            background-color: var(--darker);
+            transition: width 0.3s ease;
+        }
+        
         .desktop-nav a:hover {
-            color: var(--gold);
+            color: var(--darker);
+            opacity: 1;
         }
+        
+        .desktop-nav a:hover::after {
+            width: 100%;
+        }
+        
         .nav-actions {
             display: flex;
             align-items: center;
-            gap: 15px;
+            gap: 20px;
         }
+        
         .search-bar-wrapper {
-            display: none; /* Hidden on mobile initially for simplicity */
+            display: none;
             position: relative;
         }
+        
         .nav-search-input {
-            padding: 8px 35px 8px 15px;
-            border: 1px solid #ddd;
-            border-radius: 20px;
-            background: #f5f5f5;
+            width: 280px;
+            padding: 10px 40px 10px 16px;
+            border: 1px solid var(--gray-300);
+            border-radius: 4px;
+            background: var(--gray-50);
             outline: none;
+            font-size: 14px;
+            transition: var(--transition);
         }
+        
+        .nav-search-input:focus {
+            background: var(--white);
+            border-color: var(--darker);
+            box-shadow: 0 0 0 3px rgba(0, 0, 0, 0.05);
+        }
+        
+        .nav-search-input::placeholder {
+            color: var(--gray-500);
+        }
+        
         .search-icon {
             position: absolute;
-            right: 12px;
+            right: 14px;
             top: 50%;
             transform: translateY(-50%);
-            color: #888;
+            color: var(--gray-600);
+            pointer-events: none;
         }
+        
         .action-icon {
-            color: var(--dark);
+            color: var(--darker);
             display: flex;
             align-items: center;
+            transition: var(--transition);
         }
+        
         .action-icon:hover {
             color: var(--gold);
+            opacity: 1;
         }
+        
         .btn-sm {
-            padding: 8px 16px;
+            padding: 8px 20px;
             font-size: 13px;
+            font-weight: 600;
         }
+        
         .auth-buttons {
             display: none;
-            gap: 10px;
+            gap: 12px;
         }
+        
+        .user-menu {
+            display: flex;
+            align-items: center;
+            gap: 12px;
+        }
+        
+        .user-name {
+            font-size: 14px;
+            font-weight: 500;
+            color: var(--darker);
+            display: none;
+            max-width: 120px;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            white-space: nowrap;
+        }
+        
+        .btn-logout-text {
+            background: none;
+            border: 1px solid var(--gray-300);
+            padding: 8px 16px;
+            border-radius: 4px;
+            font-size: 13px;
+            font-weight: 500;
+            color: var(--darker);
+            cursor: pointer;
+            transition: var(--transition);
+        }
+        
+        .btn-logout-text:hover {
+            background: var(--gray-50);
+            border-color: var(--darker);
+        }
+        
         .mobile-menu-toggle {
             background: none;
             display: block;
+            color: var(--darker);
+            padding: 8px;
         }
+        
         .mobile-menu {
-            border-top: 1px solid #eee;
-            padding: 20px;
-            background: #fff;
+            border-top: 1px solid var(--gray-200);
+            padding: 24px 0;
+            background: var(--white);
         }
+        
         .mobile-menu nav {
             display: flex;
             flex-direction: column;
-            gap: 15px;
+            gap: 0;
+        }
+        
+        .mobile-menu nav a {
+            padding: 14px 0;
+            font-weight: 500;
+            font-size: 15px;
+            color: var(--text-dark);
+            border-bottom: 1px solid var(--gray-100);
+            transition: var(--transition);
+        }
+        
+        .mobile-menu nav a:hover {
+            color: var(--darker);
+            padding-left: 8px;
         }
         
         @media (min-width: 768px) {
             .desktop-nav {
-                display: block;
+                display: flex;
             }
+            
             .auth-buttons {
                 display: flex;
             }
+            
+            .user-name {
+                display: block;
+            }
+            
             .mobile-menu-toggle {
                 display: none;
             }
+            
             .search-bar-wrapper {
                 display: block;
+            }
+        }
+        
+        @media (min-width: 1024px) {
+            .navbar-content {
+                height: 72px;
+            }
+            
+            .nav-search-input {
+                width: 320px;
             }
         }
       `}</style>

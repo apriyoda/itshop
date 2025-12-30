@@ -14,6 +14,8 @@ export const translations = {
       men: "Men",
       women: "Women",
       kids: "Kids",
+      baby: "Baby",
+      unisex: "Unisex",
       sports: "Sports",
       newCollection: "New Collection 2024",
       elevateStyle: "Elevate Your Style",
@@ -23,6 +25,14 @@ export const translations = {
       joinItshop: "Join ITShop",
       featuredProducts: "Featured Products",
       viewAll: "View All",
+      sortNewest: "Newest Arrivals",
+      sortPriceLowHigh: "Price: Low to High",
+      sortPriceHighLow: "Price: High to Low",
+      allFashion: "All Fashion",
+      multiSelect: "Multi Select",
+      itemsFound: "items found",
+      sortBy: "Sort By",
+      shoes: "Shoes",
     },
     footer: {
       brandDesc:
@@ -59,6 +69,10 @@ export const translations = {
       relatedProducts: "Related Products",
       outOfStock: "Out of Stock",
       price: "Price",
+      share: "Share",
+      freeShipping: "Free Shipping over $100",
+      authenticity: "Authenticity Guaranteed",
+      urbanSneakerDesc: "Comfortable everyday sneaker with breathable upper.",
       back: "Back",
     },
     cart: {
@@ -66,6 +80,22 @@ export const translations = {
       emptyCart: "Your cart is empty",
       checkout: "Checkout",
       total: "Total",
+    },
+    category: {
+      shoes: "Shoes",
+      clothing: "Clothing",
+      accessories: "Accessories",
+      electronics: "Electronics",
+      general: "General",
+    },
+    product_content: {
+      "urban-sneaker":
+        "Comfortable everyday sneaker with breathable upper and cushioned sole.",
+      "featured-sneaker-1":
+        "Comfortable everyday sneaker with breathable upper and cushioned sole.",
+      "classic-jacket": "A timeless classic jacket perfect for any occasion.",
+      "running-shoes":
+        "High performance running shoes for the serious athlete.",
     },
   },
   id: {
@@ -83,6 +113,8 @@ export const translations = {
       men: "Pria",
       women: "Wanita",
       kids: "Anak-anak",
+      baby: "Bayi",
+      unisex: "Unisex",
       sports: "Olahraga",
       newCollection: "Koleksi Baru 2024",
       elevateStyle: "Tingkatkan Gaya Anda",
@@ -92,6 +124,14 @@ export const translations = {
       joinItshop: "Gabung ITShop",
       featuredProducts: "Produk Unggulan",
       viewAll: "Lihat Semua",
+      sortNewest: "Terbaru",
+      sortPriceLowHigh: "Harga: Rendah ke Tinggi",
+      sortPriceHighLow: "Harga: Tinggi ke Rendah",
+      allFashion: "Semua Fashion",
+      multiSelect: "Pilih Banyak",
+      itemsFound: "produk ditemukan",
+      sortBy: "Urutkan",
+      shoes: "Sepatu",
     },
     footer: {
       brandDesc: "Destinasi fashion premium Anda untuk tren dan gaya terbaru.",
@@ -127,6 +167,11 @@ export const translations = {
       relatedProducts: "Produk Terkait",
       outOfStock: "Stok Habis",
       price: "Harga",
+      share: "Bagikan",
+      freeShipping: "Gratis Ongkir di atas $100",
+      authenticity: "Jaminan Keaslian",
+      urbanSneakerDesc:
+        "Sneaker sehari-hari yang nyaman dengan bagian atas yang bernapas.",
       back: "Kembali",
     },
     cart: {
@@ -134,6 +179,22 @@ export const translations = {
       emptyCart: "Keranjang Anda kosong",
       checkout: "Pembayaran",
       total: "Total",
+    },
+    category: {
+      shoes: "Sepatu",
+      clothing: "Pakaian",
+      accessories: "Aksesoris",
+      electronics: "Elektronik",
+      general: "Umum",
+    },
+    product_content: {
+      "urban-sneaker":
+        "Sneaker sehari-hari yang nyaman dengan bagian atas yang bernapas dan sol empuk.",
+      "featured-sneaker-1":
+        "Sneaker sehari-hari yang nyaman dengan bagian atas yang bernapas dan sol empuk.",
+      "classic-jacket":
+        "Jaket klasik abadi yang sempurna untuk setiap kesempatan.",
+      "running-shoes": "Sepatu lari performa tinggi untuk atlet serius.",
     },
   },
   kr: {
@@ -151,6 +212,8 @@ export const translations = {
       men: "남성",
       women: "여성",
       kids: "아동",
+      baby: "유아",
+      unisex: "유니섹스",
       sports: "스포츠",
       newCollection: "2024 신규 컬렉션",
       elevateStyle: "당신의 스타일을 높이세요",
@@ -160,6 +223,14 @@ export const translations = {
       joinItshop: "ITShop 가입하기",
       featuredProducts: "추천 상품",
       viewAll: "모두 보기",
+      sortNewest: "최신순",
+      sortPriceLowHigh: "가격: 낮은 순",
+      sortPriceHighLow: "가격: 높은 순",
+      allFashion: "모든 패션",
+      multiSelect: "다중 선택",
+      itemsFound: "개 상품 발견",
+      sortBy: "정렬",
+      shoes: "신발",
     },
     footer: {
       brandDesc: "최신 트렌드와 스타일을 위한 프리미엄 패션 목적지.",
@@ -195,6 +266,10 @@ export const translations = {
       relatedProducts: "관련 상품",
       outOfStock: "품절",
       price: "가격",
+      share: "공유",
+      freeShipping: "$100 이상 주문 시 무료 배송",
+      authenticity: "정품 보장",
+      urbanSneakerDesc: "통기성이 좋은 갑피로 편안한 데일리 스니커즈.",
       back: "뒤로",
     },
     cart: {
@@ -202,6 +277,21 @@ export const translations = {
       emptyCart: "장바구니가 비어있습니다",
       checkout: "결제하기",
       total: "합계",
+    },
+    category: {
+      shoes: "신발",
+      clothing: "의류",
+      accessories: "액세서리",
+      electronics: "전자제품",
+      general: "일반",
+    },
+    product_content: {
+      "urban-sneaker":
+        "통기성 있는 갑피와 쿠션감 있는 밑창을 갖춘 편안한 데일리 스니커즈.",
+      "featured-sneaker-1":
+        "통기성 있는 갑피와 쿠션감 있는 밑창을 갖춘 편안한 데일리 스니커즈.",
+      "classic-jacket": "어떤 상황에서도 완벽한 시대를 초월한 클래식 재킷.",
+      "running-shoes": "전문 선수를 위한 고성능 러닝화.",
     },
   },
 };

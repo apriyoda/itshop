@@ -1,18 +1,29 @@
 import axios from "axios";
 
 const api = axios.create({
-  baseURL: "http://localhost:3000", // Adjust if backend is on a different port/URL
+  baseURL: "http://localhost:3000",
   headers: {
     "Content-Type": "application/json",
   },
 });
 
+// Store reference to getAccessToken function
+let getAccessTokenFn = null;
+
+export const setAuthTokenGetter = (fn) => {
+  getAccessTokenFn = fn;
+};
+
 api.interceptors.request.use(
   (config) => {
-    const token = localStorage.getItem("token");
+    // Get token from AuthContext via getter function
+    const token = getAccessTokenFn ? getAccessTokenFn() : null;
+    let language = localStorage.getItem("appLanguage") || "en";
+
     if (token) {
       config.headers["Authorization"] = `Bearer ${token}`;
     }
+    config.headers["Accept-Language"] = language;
     return config;
   },
   (error) => {
@@ -23,11 +34,8 @@ api.interceptors.request.use(
 api.interceptors.response.use(
   (response) => response,
   (error) => {
-    if (error.response && error.response.status === 401) {
-      // Handle token expiration or unauthorized access
-      localStorage.removeItem("token");
-      // Optionally redirect to login, but better handled in Context/Components
-    }
+    // Don't auto-logout here, let AuthContext handle it
+    // Just pass the error through
     return Promise.reject(error);
   }
 );

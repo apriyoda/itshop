@@ -8,10 +8,10 @@ import {
   MapPin,
   Phone,
 } from "lucide-react";
-import { useLanguage } from "../../context/LanguageContext";
+import { useTranslation } from "react-i18next";
 
 const Footer = () => {
-  const { t } = useLanguage();
+  const { t } = useTranslation();
 
   return (
     <footer className="footer">

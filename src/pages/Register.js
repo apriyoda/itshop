@@ -1,138 +1,325 @@
 import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useAuth } from "../context/AuthContext";
-import { User, Mail, Lock } from "lucide-react";
+import { useTranslation } from "react-i18next";
+import { User, Mail, Lock, Phone, Calendar } from "lucide-react";
 
 const Register = () => {
-  const [name, setName] = useState("");
-  const [email, setEmail] = useState("");
-  const [password, setPassword] = useState("");
+  const [formData, setFormData] = useState({
+    username: "",
+    full_name: "",
+    email: "",
+    phone_number: "",
+    password: "",
+    confirmPassword: "",
+    gender: "L",
+    birth_date: "",
+  });
+  const [loading, setLoading] = useState(false);
+  const [errors, setErrors] = useState({});
+
   const { register } = useAuth();
+  const { t } = useTranslation();
   const navigate = useNavigate();
+
+  const validateForm = () => {
+    const newErrors = {};
+
+    // Email validation
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    if (!emailRegex.test(formData.email)) {
+      newErrors.email = "Invalid email format";
+    }
+
+    // Phone validation (Indonesian format)
+    const phoneRegex = /^(\+62|62|0)[0-9]{9,12}$/;
+    if (!phoneRegex.test(formData.phone_number)) {
+      newErrors.phone_number =
+        "Invalid phone number (use 08xxx or +62xxx format)";
+    }
+
+    // Password validation
+    if (formData.password.length < 8) {
+      newErrors.password = "Password must be at least 8 characters";
+    }
+    const passwordRegex =
+      /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)(?=.*[@$!%*?&])[A-Za-z\d@$!%*?&]/;
+    if (!passwordRegex.test(formData.password)) {
+      newErrors.password =
+        "Password must contain uppercase, lowercase, number, and special character";
+    }
+
+    // Confirm password
+    if (formData.password !== formData.confirmPassword) {
+      newErrors.confirmPassword = "Passwords do not match";
+    }
+
+    // Birth date validation (must be 13+ years old)
+    if (formData.birth_date) {
+      const birthDate = new Date(formData.birth_date);
+      const today = new Date();
+      const age = today.getFullYear() - birthDate.getFullYear();
+      if (age < 13) {
+        newErrors.birth_date = "You must be at least 13 years old";
+      }
+    }
+
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
+  };
+
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: value,
+    }));
+    // Clear error for this field
+    if (errors[name]) {
+      setErrors((prev) => ({
+        ...prev,
+        [name]: "",
+      }));
+    }
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
-    await register(name, email, password);
-    navigate("/");
+
+    if (!validateForm()) {
+      return;
+    }
+
+    setLoading(true);
+
+    const userData = {
+      username: formData.username,
+      password: formData.password,
+      email: formData.email,
+      phone_number: formData.phone_number,
+      role: "user",
+      full_name: formData.full_name,
+      gender: formData.gender,
+      birth_date: formData.birth_date,
+    };
+
+    const result = await register(userData);
+
+    if (result.success) {
+      // Navigate to login after successful registration
+      setTimeout(() => {
+        navigate("/login");
+      }, 2000);
+    }
+
+    setLoading(false);
   };
 
   return (
     <div className="auth-page">
-      <div className="auth-card fade-in">
+      <div className="auth-card auth-card-register fade-in">
         <div className="auth-header">
           <Link to="/" className="auth-logo">
             ITShop
           </Link>
-          <h2>Create Account</h2>
-          <p>Join us for exclusive offers</p>
+          <h2>{t("auth.createAccount") || "Create Account"}</h2>
+          <p>{t("auth.joinUs") || "Join us today"}</p>
         </div>
 
         <form onSubmit={handleSubmit} className="auth-form">
+          {/* Username */}
           <div className="form-group">
-            <label>Full Name</label>
+            <label>{t("auth.username") || "Username"}</label>
             <div className="input-icon-wrapper">
               <User size={18} className="input-icon" />
               <input
                 type="text"
-                value={name}
-                onChange={(e) => setName(e.target.value)}
+                name="username"
+                value={formData.username}
+                onChange={handleChange}
+                placeholder="johndoe"
+                required
+                disabled={loading}
+              />
+            </div>
+            {errors.username && (
+              <span className="error-text">{errors.username}</span>
+            )}
+          </div>
+
+          {/* Full Name */}
+          <div className="form-group">
+            <label>{t("auth.fullName") || "Full Name"}</label>
+            <div className="input-icon-wrapper">
+              <User size={18} className="input-icon" />
+              <input
+                type="text"
+                name="full_name"
+                value={formData.full_name}
+                onChange={handleChange}
                 placeholder="John Doe"
                 required
+                disabled={loading}
               />
             </div>
           </div>
 
+          {/* Email */}
           <div className="form-group">
-            <label>Email Address</label>
+            <label>{t("auth.email") || "Email"}</label>
             <div className="input-icon-wrapper">
               <Mail size={18} className="input-icon" />
               <input
                 type="email"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                name="email"
+                value={formData.email}
+                onChange={handleChange}
                 placeholder="name@example.com"
                 required
+                disabled={loading}
               />
+            </div>
+            {errors.email && <span className="error-text">{errors.email}</span>}
+          </div>
+
+          {/* Phone Number */}
+          <div className="form-group">
+            <label>{t("auth.phoneNumber") || "Phone Number"}</label>
+            <div className="input-icon-wrapper">
+              <Phone size={18} className="input-icon" />
+              <input
+                type="tel"
+                name="phone_number"
+                value={formData.phone_number}
+                onChange={handleChange}
+                placeholder="081234567890"
+                required
+                disabled={loading}
+              />
+            </div>
+            {errors.phone_number && (
+              <span className="error-text">{errors.phone_number}</span>
+            )}
+          </div>
+
+          {/* Gender */}
+          <div className="form-group">
+            <label>{t("auth.gender") || "Gender"}</label>
+            <div className="radio-group">
+              <label className="radio-label">
+                <input
+                  type="radio"
+                  name="gender"
+                  value="L"
+                  checked={formData.gender === "L"}
+                  onChange={handleChange}
+                  disabled={loading}
+                />
+                <span>{t("auth.male") || "Male"}</span>
+              </label>
+              <label className="radio-label">
+                <input
+                  type="radio"
+                  name="gender"
+                  value="P"
+                  checked={formData.gender === "P"}
+                  onChange={handleChange}
+                  disabled={loading}
+                />
+                <span>{t("auth.female") || "Female"}</span>
+              </label>
             </div>
           </div>
 
+          {/* Birth Date */}
           <div className="form-group">
-            <label>Password</label>
+            <label>{t("auth.birthDate") || "Birth Date"}</label>
+            <div className="input-icon-wrapper">
+              <Calendar size={18} className="input-icon" />
+              <input
+                type="date"
+                name="birth_date"
+                value={formData.birth_date}
+                onChange={handleChange}
+                required
+                disabled={loading}
+                max={
+                  new Date(
+                    new Date().setFullYear(new Date().getFullYear() - 13)
+                  )
+                    .toISOString()
+                    .split("T")[0]
+                }
+              />
+            </div>
+            {errors.birth_date && (
+              <span className="error-text">{errors.birth_date}</span>
+            )}
+          </div>
+
+          {/* Password */}
+          <div className="form-group">
+            <label>{t("auth.password") || "Password"}</label>
             <div className="input-icon-wrapper">
               <Lock size={18} className="input-icon" />
               <input
                 type="password"
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
+                name="password"
+                value={formData.password}
+                onChange={handleChange}
                 placeholder="••••••••"
                 required
+                disabled={loading}
               />
             </div>
+            {errors.password && (
+              <span className="error-text">{errors.password}</span>
+            )}
+            <small className="password-hint">
+              Min 8 characters with uppercase, lowercase, number & special
+              character
+            </small>
           </div>
 
-          <button type="submit" className="btn btn-primary btn-block">
-            Register
+          {/* Confirm Password */}
+          <div className="form-group">
+            <label>{t("auth.confirmPassword") || "Confirm Password"}</label>
+            <div className="input-icon-wrapper">
+              <Lock size={18} className="input-icon" />
+              <input
+                type="password"
+                name="confirmPassword"
+                value={formData.confirmPassword}
+                onChange={handleChange}
+                placeholder="••••••••"
+                required
+                disabled={loading}
+              />
+            </div>
+            {errors.confirmPassword && (
+              <span className="error-text">{errors.confirmPassword}</span>
+            )}
+          </div>
+
+          <button
+            type="submit"
+            className="btn btn-primary btn-block"
+            disabled={loading}
+          >
+            {loading
+              ? t("auth.registering") || "Creating account..."
+              : t("auth.register") || "Create Account"}
           </button>
         </form>
 
-        <div className="auth-divider">
-          <span>Or sign up with</span>
-        </div>
-
-        <div className="social-login">
-          <button className="btn-social">
-            {/* Google SVG */}
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="none"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-                fill="#4285F4"
-              />
-              <path
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-                fill="#34A853"
-              />
-              <path
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.07H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.93l2.85-2.22.81-.62z"
-                fill="#FBBC05"
-              />
-              <path
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.07l3.66 2.84c.87-2.6 3.3-4.53 6.16-4.53z"
-                fill="#EA4335"
-              />
-            </svg>
-            Google
-          </button>
-          <button className="btn-social">
-            {/* Facebook SVG */}
-            <svg
-              width="20"
-              height="20"
-              viewBox="0 0 24 24"
-              fill="#1877F2"
-              xmlns="http://www.w3.org/2000/svg"
-            >
-              <path d="M24 12.073c0-6.627-5.373-12-12-12s-12 5.373-12 12c0 5.99 4.388 10.954 10.125 11.854v-8.385H7.078v-3.47h3.047V9.43c0-3.007 1.792-4.669 4.533-4.669 1.312 0 2.686.235 2.686.235v2.953H15.83c-1.491 0-1.956.925-1.956 1.874v2.25h3.328l-.532 3.47h-2.796v8.385C19.612 23.027 24 18.062 24 12.073z" />
-            </svg>
-            Facebook
-          </button>
-        </div>
-
         <div className="auth-footer">
           <p>
-            Already have an account? <Link to="/login">Login</Link>
+            {t("auth.alreadyHaveAccount") || "Already have an account?"}{" "}
+            <Link to="/login">{t("auth.login") || "Login"}</Link>
           </p>
         </div>
       </div>
 
-      {/* Reusing styles from Login page by creating a shared style block would be efficient, 
-          but for 'full code per file' I'm embedding the same styles here. 
-          In production I'd move this to a CSS file. */}
       <style>{`
         .auth-page {
             min-height: 100vh;
@@ -140,7 +327,7 @@ const Register = () => {
             align-items: center;
             justify-content: center;
             background-color: var(--sage);
-            padding: 20px;
+            padding: 40px 20px;
         }
         .auth-card {
             background: #fff;
@@ -149,6 +336,9 @@ const Register = () => {
             padding: 40px;
             border-radius: 8px;
             box-shadow: 0 10px 40px rgba(0,0,0,0.1);
+        }
+        .auth-card-register {
+            max-width: 550px;
         }
         .auth-header {
             text-align: center;
@@ -162,6 +352,7 @@ const Register = () => {
             letter-spacing: 2px;
             display: inline-block;
             margin-bottom: 20px;
+            text-decoration: none;
         }
         .auth-header h2 {
             font-size: 24px;
@@ -189,7 +380,11 @@ const Register = () => {
             transform: translateY(-50%);
             color: #999;
         }
-        .form-group input {
+        .form-group input[type="text"],
+        .form-group input[type="email"],
+        .form-group input[type="tel"],
+        .form-group input[type="password"],
+        .form-group input[type="date"] {
             width: 100%;
             padding: 12px 12px 12px 40px;
             border: 1px solid #ddd;
@@ -201,50 +396,41 @@ const Register = () => {
             border-color: var(--dark);
             outline: none;
         }
+        .form-group input:disabled {
+            background: #f5f5f5;
+            cursor: not-allowed;
+        }
+        .radio-group {
+            display: flex;
+            gap: 20px;
+        }
+        .radio-label {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            cursor: pointer;
+            font-size: 15px;
+        }
+        .radio-label input[type="radio"] {
+            width: 18px;
+            height: 18px;
+            cursor: pointer;
+        }
+        .error-text {
+            display: block;
+            color: #dc3545;
+            font-size: 12px;
+            margin-top: 5px;
+        }
+        .password-hint {
+            display: block;
+            color: #888;
+            font-size: 12px;
+            margin-top: 5px;
+        }
         .btn-block {
             width: 100%;
             margin-top: 10px;
-        }
-        .auth-divider {
-            position: relative;
-            text-align: center;
-            margin: 30px 0;
-        }
-        .auth-divider::before {
-            content: '';
-            position: absolute;
-            left: 0;
-            top: 50%;
-            width: 100%;
-            height: 1px;
-            background: #eee;
-        }
-        .auth-divider span {
-            background: #fff;
-            padding: 0 15px;
-            position: relative;
-            color: #999;
-            font-size: 13px;
-        }
-        .social-login {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 15px;
-        }
-        .btn-social {
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            gap: 10px;
-            padding: 10px;
-            border: 1px solid #ddd;
-            background: #fff;
-            border-radius: 4px;
-            font-size: 14px;
-            color: var(--text-dark);
-        }
-        .btn-social:hover {
-            background: #f9f9f9;
         }
         .auth-footer {
             text-align: center;
@@ -254,6 +440,12 @@ const Register = () => {
         .auth-footer a {
             color: var(--gold);
             font-weight: 600;
+        }
+
+        @media (max-width: 640px) {
+          .auth-card-register {
+            padding: 30px 20px;
+          }
         }
       `}</style>
     </div>
